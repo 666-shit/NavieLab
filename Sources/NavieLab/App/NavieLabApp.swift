@@ -28,31 +28,10 @@ struct NavieLabApp: App {
     Settings {
       SettingsView().environmentObject(lab).environment(\.locale, Locale(identifier: "zh_CN"))
     }
-    MenuBarExtra("Navie Lab", systemImage: "circle.hexagongrid", isInserted: $menu) {
+    MenuBarExtra(isInserted: $menu) {
       MenuContent().environmentObject(lab)
-    }
-  }
-}
-
-struct MenuContent: View {
-  @EnvironmentObject var lab: LabModel
-  @Environment(\.openWindow) private var openWindow
-  var body: some View {
-    Text(
-      "进行中 \(lab.snapshot.tasks.filter{$0.phase == .active}.count)   ·   待确认 \(lab.snapshot.tasks.filter{$0.phase == .review}.count)"
-    )
-    Button("打开 Navie Lab") {
-      NSApp.activate(ignoringOtherApps: true)
-      if let win = NSApp.windows.first(where: {
-        $0.canBecomeMain && $0.identifier?.rawValue.hasPrefix("main") == true
-      }) {
-        win.makeKeyAndOrderFront(nil)
-      } else {
-        openWindow(id: "main")
-      }
-    }
-    SettingsLink { Text("设置…") }
-    Divider()
-    Button("退出 Navie Lab") { NSApp.terminate(nil) }.keyboardShortcut("q")
+    } label: {
+      Image(nsImage: LabNode(lab).image).accessibilityLabel("Navie Lab")
+    }.menuBarExtraStyle(.window)
   }
 }

@@ -18,7 +18,7 @@ struct ContentView: View {
       VStack(spacing: 0) {
         if let message = lab.problem {
           HStack {
-            Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.problem)
             Spacer()
             SettingsLink { Text("设置") }
           }.padding()
@@ -67,6 +67,7 @@ struct ContentView: View {
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
       }
       .navigationTitle(view.title)
+      .toolbarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItemGroup {
           Button {
@@ -87,6 +88,19 @@ struct ContentView: View {
         }
       }
     }
+    .tint(Theme.accent)
+    .onChange(of: lab.request, initial: true) { _, request in
+      guard let request else { return }
+      lab.request = nil
+      guard editing == nil else { return }
+      find = false
+      switch request {
+      case .create: open(Entry(.task))
+      case .review:
+        filter = .review
+        page = .kind(.task)
+      }
+    }
     .onChange(of: find) { _, v in
       query = ""
       focused = v
@@ -104,24 +118,14 @@ struct ContentView: View {
     VStack(spacing: 0) {
       HStack(spacing: 8) {
         Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(
-          width: 39, height: 39)
-        Text("Navie Lab").font(.system(size: 18, weight: .semibold, design: .rounded))
+          width: 40, height: 40)
+        Text("Navie Lab").font(.system(size: 18, weight: .semibold))
         Spacer()
-      }.padding(.horizontal, 14).padding(.top, 7).padding(.bottom, 10)
-      List(
-        selection: Binding(
-          get: { page.wrappedValue },
-          set: { choice in
-            if let choice {
-              find = false
-              filter = nil
-              page.wrappedValue = choice
-            }
-          })
-      ) {
+      }.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 12)
+      List {
         Section("工作台") {
           row(.home)
-          row(.kind(.task)).badge(lab.snapshot.tasks.filter { $0.phase != .done }.count)
+          row(.kind(.task), count: lab.snapshot.tasks.filter { $0.phase != .done }.count)
           row(.kind(.project))
           row(.kind(.milestone))
         }
@@ -141,12 +145,33 @@ struct ContentView: View {
       HStack {
         SettingsLink { Label("设置", systemImage: "gearshape") }.buttonStyle(.plain)
         Spacer()
-        Circle().fill(lab.problem == nil ? .green : .orange).frame(width: 7, height: 7)
+        Circle().fill(lab.problem == nil ? Theme.positive : Theme.problem).frame(
+          width: 7, height: 7)
         Text(lab.problem == nil ? "本地" : "异常").font(.caption).foregroundStyle(.secondary)
-      }.padding(.horizontal, 21).padding(.vertical, 16)
+      }.padding(.horizontal, 16).padding(.vertical, 16)
     }
   }
-  func row(_ p: Page) -> some View {
-    Label(p.title, systemImage: p.symbol).padding(.vertical, 3).tag(p)
+  func row(_ p: Page, count: Int? = nil) -> some View {
+    Button {
+      find = false
+      filter = nil
+      page = p
+    } label: {
+      HStack(spacing: 8) {
+        Image(systemName: p.symbol).frame(width: 20).foregroundStyle(Theme.accent)
+        Text(p.title).foregroundStyle(Theme.ink)
+        Spacer(minLength: 4)
+        if let count, count > 0 {
+          Text(String(count)).font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+        }
+      }
+      .padding(.horizontal, 8).frame(height: 32)
+      .background(Theme.accent.opacity(view == p ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 8))
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(Text(p.title))
+    .accessibilityValue(Text(count.map { "未完成 \($0) 项" } ?? ""))
+    .accessibilityAddTraits(view == p ? [.isButton, .isSelected] : .isButton)
   }
 }

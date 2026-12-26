@@ -1,8 +1,13 @@
 import NavieCore
 import SwiftUI
 
+enum LabRequest: Equatable { case create, review }
+
 @MainActor
 final class LabModel: ObservableObject {
+  @Published var request: LabRequest?
+  @Published var pulses: [Pulse] = []
+  @Published var today = Calendar.current.startOfDay(for: Date())
   @Published var snapshot = Snapshot()
   @Published var home: URL?
   @Published var problem: String?
@@ -22,10 +27,13 @@ final class LabModel: ObservableObject {
   func open(_ url: URL, remember: Bool = true) throws {
     let candidate = try Store(url)
     let data = try candidate.snapshot()
+    let activity = try candidate.pulses(
+      since: Calendar.current.date(byAdding: .day, value: -13, to: today) ?? today)
     if remember { try Workspace.select(url) }
     store = candidate
     home = url
     token = UUID()
+    pulses = activity
     snapshot = data
     timestamp = nil
     problem = nil
@@ -44,7 +52,11 @@ final class LabModel: ObservableObject {
       let date = try home.appendingPathComponent("navie.sqlite3").resourceValues(forKeys: [
         .contentModificationDateKey
       ]).contentModificationDate
-      if ifChanged && date != nil && date == timestamp { return }
+      let day = Calendar.current.startOfDay(for: Date())
+      if ifChanged && day == today && date != nil && date == timestamp && problem == nil { return }
+      pulses = try db.pulses(
+        since: Calendar.current.date(byAdding: .day, value: -13, to: day) ?? day)
+      today = day
       snapshot = try db.snapshot()
       timestamp = date
       problem = nil
