@@ -6,7 +6,7 @@ Navie Lab is a local-first macOS project workspace built for people juggling mul
 
 [中文介绍](README.zh-CN.md) · [Agent installation & integration](docs/AGENT_INSTALL.md) · [Architecture](docs/ARCHITECTURE.md) · [AGENTS.md](AGENTS.md)
 
-> Early developer preview (0.1.0). The application is currently Chinese-first. No cloud account, subscription, or model API key is needed for its core features.
+> Early developer preview (0.1.0). The application currently uses Simplified Chinese; additional interface languages are planned for consideration as the project evolves. No cloud account, subscription, or model API key is needed for its core features.
 
 ## Why Navie Lab?
 
@@ -96,7 +96,8 @@ Your Navie Lab database, backups and exports are local files. The current databa
 - [x] Phase 1 preview: collaboration pulse and native charts
 - [ ] Modern visual refinement and better review / handoff workflows
 - [ ] Task dependencies, blockers, artifact links and more agent integration examples
-- [ ] Packaging, notarization, internationalization and broader device testing
+- [ ] Internationalization: consider English, Japanese, German, French, Spanish, Portuguese, and other languages, guided by user demand
+- [ ] Packaging, notarization and broader device testing
 - [ ] Evaluate Windows/Linux if demand and maintenance capacity justify it
 
 Feedback and reproducible bug reports are welcome via GitHub Issues. Please use synthetic examples and redact personal paths, project records, credentials and logs before sharing.
