@@ -2,154 +2,169 @@ import NavieCore
 import SwiftUI
 
 struct Dashboard: View {
-  @EnvironmentObject private var lab: LabModel
+  @EnvironmentObject var lab: LabModel
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  let compact: Bool
   var open: (Entry) -> Void
-  var jump: (Page, Phase?) -> Void
-  @State private var days = 7
-  private var tasks: [Entry] { lab.snapshot.tasks }
-  private func count(_ phase: Phase) -> Int { tasks.filter { $0.phase == phase }.count }
-  private var ratio: Double { Double(count(.done)) / Double(max(1, tasks.count)) }
-  private var queue: [Entry] {
-    [.review, .active, .todo].flatMap { p in tasks.filter { $0.phase == p } }
-  }
+  var go: (Page) -> Void
+  var toggle: (Entry) -> Void
+  private var focus: [Entry] { lab.data.focus }
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 22) {
-        HStack(alignment: .firstTextBaseline) {
-          Text("工作概览").font(.system(size: 27, weight: .bold))
-          Spacer()
-          Text(
-            Date.now.formatted(
-              .dateTime.locale(Locale(identifier: "zh_CN")).year().month().day().weekday(.wide))
-          ).foregroundStyle(.secondary)
-        }
-        if lab.snapshot.items.isEmpty {
-          HStack(spacing: 15) {
-            Image(systemName: "tray.and.arrow.down").font(.title).foregroundStyle(.blue)
-            VStack(alignment: .leading, spacing: 5) {
-              Text("开始使用 Navie Lab").font(.headline)
-              Text("在设置中导入旧工作台，或复制智能体接入说明。").foregroundStyle(.secondary)
-            }
-            Spacer()
-            SettingsLink { Text("打开设置") }
-            Button("新建任务") { open(Entry(.task)) }.buttonStyle(.borderedProminent)
-          }.panel()
-        }
-        HStack(spacing: 16) {
-          VStack(alignment: .leading, spacing: 18) {
-            Text("任务进度").font(.title3.bold())
-            HStack(spacing: 16) {
-              ZStack {
-                Circle().stroke(.primary.opacity(0.07), lineWidth: 10)
-                Circle().trim(from: 0, to: ratio).stroke(
-                  AngularGradient(colors: [.blue, .indigo, .cyan, .blue], center: .center),
-                  style: StrokeStyle(lineWidth: 10, lineCap: .round)
-                ).rotationEffect(.degrees(-90))
-                VStack(spacing: 1) {
-                  Text(ratio, format: .percent.precision(.fractionLength(0))).font(
-                    .system(size: 24, weight: .semibold, design: .rounded))
-                  Text("完成率").foregroundStyle(.secondary).font(.caption)
-                }
-              }.frame(width: 102, height: 102).padding(5)
-              VStack(spacing: 8) {
-                ForEach([Phase.done, .active, .review, .todo]) { p in
-                  Button {
-                    jump(.kind(.task), p)
-                  } label: {
-                    HStack(spacing: 7) {
-                      Circle().fill(p.color).frame(width: 7, height: 7)
-                      Text(p.label).font(.callout).fixedSize()
-                      Spacer(minLength: 8)
-                      Text("\(count(p))").monospacedDigit().fontWeight(.medium)
-                    }.contentShape(Rectangle())
-                  }.buttonStyle(.plain).help("查看" + p.label + "的任务")
-                }
+    LazyVStack(alignment: .leading, spacing: 0) {
+      let layout =
+        compact
+        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+        : AnyLayout(HStackLayout(spacing: 20))
+      layout {
+        VStack(alignment: .leading, spacing: 10) {
+          Text(String(focus.count)).font(Theme.metric).lineLimit(1).minimumScaleFactor(0.65)
+            .contentTransition(.numericText()).animation(
+              reduce ? nil : .snappy(duration: 0.22), value: focus.count)
+          Eyebrow("ACTIVE TASKS")
+          Text("\(lab.data.actors) 位智能体参与 · \(lab.data.review) 项待确认")
+            .font(.system(size: 13)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(
+              0.8)
+        }.frame(minWidth: 162, maxWidth: 240, alignment: .leading)
+        if !compact { Spacer(minLength: 0) }
+        PulseTrack(
+          compact: compact,
+          events: lab.pulses,
+          open: { id in if let e = lab.snapshot.items.first(where: { $0.id == id }) { open(e) } },
+          log: { go(.log) }
+        )
+        .frame(maxWidth: .infinity)
+      }.padding(.horizontal, compact ? 20 : 32).frame(height: compact ? 264 : 210).frame(
+        maxWidth: .infinity
+      )
+      .background(Glaze()).padding(.bottom, 32)
+      NeedsYou()
+      HStack(spacing: 12) {
+        Button {
+          go(.kind(.task))
+        } label: {
+          Eyebrow("IN FOCUS")
+        }.help("查看未完成任务")
+        Spacer()
+        if !lab.data.reminders.isEmpty {
+          Button {
+            go(.reminders)
+          } label: {
+            HStack(spacing: 10) {
+              if lab.data.overdue > 0 {
+                Text("逾期 \(lab.data.overdue)").foregroundStyle(Theme.problem)
               }
-            }
-            Spacer(minLength: 0)
-          }.frame(minWidth: 224, maxWidth: 290, alignment: .leading).panel()
-          VStack(alignment: .leading, spacing: 9) {
-            HStack {
-              Text("完成趋势").font(.title3.bold())
-              Spacer()
-              Picker("天数", selection: $days) {
-                Text("7 天").tag(7)
-                Text("30 天").tag(30)
-              }.labelsHidden().pickerStyle(.segmented).frame(width: 116)
-            }
-            ActivityChart(tasks: tasks, days: days)
-          }.frame(minWidth: 222, maxWidth: .infinity).panel()
-        }.frame(height: 208)
-        HStack(alignment: .top, spacing: 26) {
-          VStack(alignment: .leading, spacing: 12) {
-            header("待办任务", .kind(.task))
-            if queue.isEmpty {
-              Text(tasks.isEmpty ? "暂无任务" : "所有任务已完成").foregroundStyle(.secondary).padding(
-                .vertical, 8)
-            }
-            ForEach(queue.prefix(5)) { item in
-              Button {
-                open(item)
-              } label: {
-                VStack(alignment: .leading, spacing: 9) {
-                  HStack {
-                    Image(systemName: item.phase.symbol).foregroundStyle(item.phase.color)
-                    Text(item.title).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-                  }
-                  HStack {
-                    Text(item.actor)
-                    if item.phase == .active {
-                      ProgressView(value: Double(item.progress), total: 100).controlSize(.small)
-                      Text("\(item.progress)%").monospacedDigit()
-                    } else {
-                      Text(item.phase.label).foregroundStyle(item.phase.color)
-                    }
-                  }.font(.caption).foregroundStyle(.secondary).padding(.leading, 22)
-                }.padding(.vertical, 2).frame(maxWidth: .infinity, alignment: .leading)
-                  .contentShape(Rectangle())
-              }.buttonStyle(.plain)
-              Divider()
-            }
-            header("成长历程", .kind(.milestone)).padding(.top, 5)
-            if let latest = lab.snapshot.visible.first(where: { $0.kind == .milestone }) {
-              Button {
-                open(latest)
-              } label: {
-                Label(latest.title, systemImage: "leaf.fill").lineLimit(2)
-              }.buttonStyle(.plain)
-            } else {
-              Text("记录你掌握的技能和修正的判断。").foregroundStyle(.secondary)
-              Button("添加成长记录") { open(Entry(.milestone)) }.buttonStyle(.link)
-            }
-          }.frame(maxWidth: .infinity, alignment: .leading)
-          VStack(alignment: .leading, spacing: 12) {
-            header("最近活动", .log)
-            if lab.snapshot.events.isEmpty { Text("保存记录后，操作会显示在这里。").foregroundStyle(.secondary) }
-            ForEach(lab.snapshot.events.prefix(6)) { event in
-              EventRow(event: event) {
-                if let current = lab.snapshot.items.first(where: { $0.id == event.entry.id }) {
-                  open(current)
-                }
-              }
-            }
-          }.frame(maxWidth: .infinity, alignment: .leading)
+              Text("7 天内到期 \(lab.data.reminders.count-lab.data.overdue)").foregroundStyle(
+                Theme.muted)
+            }.font(Theme.meta).monospacedDigit()
+          }.help("查看到期提醒")
         }
-      }.padding(.horizontal, 28).padding(.vertical, 23).frame(maxWidth: 1260)
+      }.padding(.horizontal, 16).padding(.bottom, 8)
+      if focus.isEmpty {
+        Text(lab.data.completed.isEmpty ? "按 ⌘N 新建任务，或用 ⌘K 导入旧工作台。" : "待办已清空").foregroundStyle(
+          Theme.muted
+        )
+        .padding(16)
+      }
+      ForEach(focus) { e in TaskLine(item: e, open: open, toggle: toggle) }
+      let done = lab.data.completed
+      if !done.isEmpty {
+        Eyebrow("COMPLETED  ·  \(done.count)").padding(.horizontal, 16).padding(.top, 28).padding(
+          .bottom, 8)
+        ForEach(done) { e in TaskLine(item: e, open: open, toggle: toggle) }
+      }
     }
   }
-  func header(_ title: String, _ page: Page) -> some View {
-    HStack {
-      Text(title).font(.system(size: 17, weight: .semibold))
-      Spacer()
-      Button("查看全部") { jump(page, nil) }.buttonStyle(.link).font(.callout)
-    }.padding(.bottom, 2)
+}
+
+struct TaskLine: View {
+  let item: Entry
+  let open: (Entry) -> Void
+  let toggle: (Entry) -> Void
+  var showPhase = false
+  @EnvironmentObject private var lab: LabModel
+  @EnvironmentObject private var desk: Desk
+  var pressed: Bool { desk.pending[item.id] == item.revision }
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  var body: some View {
+    let complete = item.phase == .done
+    HStack(spacing: 10) {
+      Button {
+        toggle(item)
+      } label: {
+        Group {
+          if item.phase == .review {
+            Image(systemName: "clock").font(.system(size: 17)).foregroundStyle(Theme.warm)
+          } else {
+            Mark(checked: pressed != complete)
+          }
+        }.scaleEffect(pressed ? 1.12 : 1)
+          .animation(reduce ? nil : .spring(duration: 0.22, bounce: 0.28), value: pressed)
+          .frame(width: 28, height: 38).contentShape(Rectangle())
+      }.disabled(pressed).accessibilityLabel(
+        (complete ? "重新打开" : item.phase == .review ? "查看验收" : "提交验收") + item.title)
+      Button {
+        open(item)
+      } label: {
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 12) {
+            title.frame(minWidth: 156, idealWidth: 184, maxWidth: .infinity, alignment: .leading)
+            metadata.fixedSize(horizontal: true, vertical: false)
+          }
+          VStack(alignment: .leading, spacing: 6) {
+            title
+            metadata
+          }.frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(.vertical, 7).frame(minHeight: 44).contentShape(Rectangle())
+      }.help(
+        item.title + " · " + item.actor + " · " + item.updated.stamp + " · " + item.phase.label
+          + " · " + String(item.progress) + "%")
+    }.buttonStyle(.plain).modifier(HoverRowModifier(item: item))
+      .id(item.id)
+      .contextMenu {
+        Button("编辑任务") { open(item) }
+        Button(complete ? "重新打开" : item.phase == .review ? "查看验收" : "提交验收") { toggle(item) }
+      }
+  }
+  private var title: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 7) {
+      let priority = item.effectivePriority
+      if priority != .none {
+        Text(priority.label).font(Theme.meta.weight(.medium)).fixedSize()
+          .foregroundStyle(priority.rank >= 3 ? Theme.warm : Theme.muted)
+          .accessibilityLabel("优先级" + priority.label)
+      }
+      Text(item.displayTitle).font(.body.weight(.medium)).flowTitle()
+    }
+  }
+  @ViewBuilder private var metadata: some View {
+    Group {
+      if let status = lab.data.dates.bucket(for: item), status != .later || showPhase {
+        DueLabel(due: item.due, status: status)
+      } else if item.phase == .review {
+        Chip(title: "待验收 · 证据 " + String(lab.data.proofCounts[item.id] ?? 0))
+      } else if item.phase == .done {
+        CaptionTime(date: item.completed ?? item.updated)
+      } else if showPhase || item.phase == .active {
+        Text("\(item.phase.label) · \(item.progress)%").font(Theme.meta).monospacedDigit()
+          .foregroundStyle(Theme.muted)
+      } else if let h = lab.data.handoffs[item.id], !h.claimedBy.isEmpty {
+        Chip(title: h.claimedBy).frame(maxWidth: 96).help("已认领 · " + h.claimedBy)
+      } else {
+        CaptionTime(date: item.updated)
+      }
+    }
   }
 }
-extension View {
-  func panel() -> some View {
-    padding(19).background(.background, in: RoundedRectangle(cornerRadius: 18))
-      .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.primary.opacity(0.09)))
+
+struct DueLabel: View {
+  let due: String
+  let status: DueWindow.Bucket
+  var body: some View {
+    let date = String(due.suffix(5)).replacingOccurrences(of: "-", with: "/")
+    Text(status == .overdue ? "逾期 " + date : status == .today ? "今天到期" : date + " 到期")
+      .foregroundStyle(
+        status == .overdue ? Theme.problem : status == .today ? Theme.warm : Theme.muted
+      )
+      .font(Theme.meta).monospacedDigit().fixedSize().help("截止 " + due)
   }
 }

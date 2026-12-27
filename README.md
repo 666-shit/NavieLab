@@ -6,7 +6,7 @@ Navie Lab is a local-first macOS project workspace built for people juggling mul
 
 [中文介绍](README.zh-CN.md) · [Agent installation & integration](docs/AGENT_INSTALL.md) · [Architecture](docs/ARCHITECTURE.md) · [AGENTS.md](AGENTS.md)
 
-> Early developer preview (0.1.0). The application currently uses Simplified Chinese; additional interface languages are planned for consideration as the project evolves. No cloud account, subscription, or model API key is needed for its core features.
+> Current release: v0.2.3. The interface currently uses Simplified Chinese. **v0.3 is planned to support English and Japanese.** No cloud account, subscription, or model API key is needed for its core features.
 
 ## Why Navie Lab?
 
@@ -14,9 +14,9 @@ Instead of creating another AI chatbot or requiring everyone to use one AI provi
 
 - **One dashboard, many projects:** track tasks, progress, pending reviews, notes, and recent activity.
 - **Agent-first by design:** a documented local CLI with structured JSON, not a UI that agents have to click through.
-- **Continuity without vendor lock-in:** leave handoffs, attach evidence references, and retain version history.
+- **Continuity without vendor lock-in:** atomic task claims, structured handoffs, attached evidence, and revision history.
 - **Local by default:** SQLite on your Mac, working offline, with export, checked backups, and reversible archive.
-- **Human judgment stays central:** you define the goal and accept results; agents update records as they work.
+- **Human judgment stays central:** a decision queue and evidence-based review; delegated acceptance requires explicit authorization.
 
 For independent developers, creators, researchers, project leads, and anyone coordinating multiple AI workflows.
 
@@ -53,8 +53,7 @@ open "dist/Navie Lab.app"
 
 If the compiler or SDK is missing, install Xcode through Apple and select its toolchain before continuing. Do not run setup commands with sudo or disable macOS security protections. The local build script uses an ad-hoc signature, not Apple notarization; build from reviewed source. SwiftPM's build sandbox is disabled by the existing script, so only build code you trust. No downloadable signed installer is promised yet.
 
-- **Default branch `main`:** baseline v0.1.0.
-- **Latest Phase 1 preview:** [phase1/pulse](https://github.com/666-shit/NavieLab/tree/phase1/pulse), with the native activity chart, collaboration pulse, menu bar redesign and navigation fix. Its visual design is still under review. To try it, clone with `git clone --branch phase1/pulse https://github.com/666-shit/NavieLab.git`.
+**Current stable source:** `main` / `v0.2.3`. The older `phase1/pulse` branch is retained as a historical preview. See the [Chinese user guide](docs/USER_GUIDE.zh-CN.md) for keyboard shortcuts, workflows, and recovery instructions.
 
 ### Give this prompt to an AI agent
 
@@ -81,22 +80,24 @@ A practical workflow:
 
 1. Create a project and a task.
 2. Ask a trusted agent to read that task, work in the authorized folder, and update its status with evidence.
-3. Hand off to another agent with the task ID and its latest revision.
-4. Review the result in Navie Lab, rather than reading every previous conversation.
+3. Atomically claim work, leave evidence and a structured handoff, and pass the task ID and current revision to another agent.
+4. Review the result or answer a decision in Navie Lab, rather than reading every previous conversation.
 
 ### Privacy, stated precisely
 
-Your Navie Lab database, backups and exports are local files. The current database is **not encrypted by the app**. File permissions help protect it, but programs running with access to your files, administrators, and authorized agents can read it. An external agent may transmit the data you give it under its own configuration. Use trusted agents, restricted workspace access, and secure storage; never grant Full Disk Access merely to install Navie Lab. Store the workspace outside the source repository.
+Your Navie Lab database, attachments, backups and exports are local files. SQLite snapshots do not include attachment files; copy Attachments separately for full recovery. The current database is **not encrypted by the app**. File permissions help protect it, but programs running with access to your files, administrators, and authorized agents can read it. An external agent may transmit the data you give it under its own configuration. Use trusted agents, restricted workspace access, and secure storage; never grant Full Disk Access merely to install Navie Lab. Store the workspace outside the source repository.
 
 ## Roadmap
 
 - [x] Native macOS app, project/task management and local CLI
 - [x] Revision-aware changes, operation history, backup and exports
 - [x] Baseline offline interface, local workspace selection and legacy import
-- [x] Phase 1 preview: collaboration pulse and native charts
-- [ ] Modern visual refinement and better review / handoff workflows
-- [ ] Task dependencies, blockers, artifact links and more agent integration examples
-- [ ] Internationalization: consider English, Japanese, German, French, Spanish, Portuguese, and other languages, guided by user demand
+- [x] Native charts, redesigned workspace, and menu bar collaboration pulse
+- [x] Task priorities, due reminders, evidence-based review, decisions, claims and handoffs
+- [x] Compact CLI search and history, optional agent message board, guarded migration
+- [ ] v0.3: English and Japanese interface localization
+- [ ] Later: German, French, Spanish, Portuguese and additional languages based on demand
+- [ ] Further interface refinement, task dependencies and integration examples
 - [ ] Packaging, notarization and broader device testing
 - [ ] Evaluate Windows/Linux if demand and maintenance capacity justify it
 

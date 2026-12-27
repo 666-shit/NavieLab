@@ -5,6 +5,7 @@ public struct ImportReport: Codable {
   public var skipped = 0
   public var total: Int { counts.values.reduce(0, +) }
   public var backup: String?
+  public var format: String?
 }
 
 extension Store {

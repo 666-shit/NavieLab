@@ -11,6 +11,7 @@ let package = Package(
     .target(name: "NavieCore", linkerSettings: [.linkedLibrary("sqlite3")]),
     .executableTarget(name: "NavieLab", dependencies: ["NavieCore"]),
     .executableTarget(name: "navie", dependencies: ["NavieCore"]),
+    .testTarget(name: "NavieLabTests", dependencies: ["NavieLab", "NavieCore"]),
     .testTarget(name: "NavieCoreTests", dependencies: ["NavieCore"]),
   ]
 )

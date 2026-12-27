@@ -14,6 +14,26 @@ final class CoreTests: XCTestCase {
     store = nil
     try FileManager.default.removeItem(at: root)
   }
+  func testArchivedProjectLinks() throws {
+    var parent = try store.save(Entry(.project, "项目"), by: "A")
+    var task = Entry(.task, "已关联")
+    task.projectID = parent.id
+    task = try store.save(task, by: "A")
+    var note = try store.save(Entry(.note, "独立笔记"), by: "B")
+    parent.archived = true
+    parent = try store.save(parent, by: "B")
+    note.projectID = parent.id
+    XCTAssertThrowsError(try store.save(note, by: "A"))
+    var newTask = Entry(.task, "新任务")
+    newTask.projectID = parent.id
+    XCTAssertThrowsError(try store.save(newTask, by: "A"))
+    XCTAssertEqual(try store.snapshot().items.count, 3)
+    task.phase = .done
+    XCTAssertEqual(try store.save(task, by: "A").projectID, parent.id)
+    parent.archived = false
+    try store.save(parent, by: "B")
+    XCTAssertEqual(try store.save(newTask, by: "A").projectID, parent.id)
+  }
   func testConflictAndHandoff() throws {
     let other = try Store(root)
     var e = try store.save(Entry(.task, "测试"), by: "A")
@@ -24,20 +44,26 @@ final class CoreTests: XCTestCase {
     let events = try other.events(for: e.id)
     XCTAssertEqual(events.map { $0.entry.actor }, ["B", "A"])
     XCTAssertEqual(events.first?.note, "交付")
-    XCTAssertEqual(events.first?.entry.progress, 100)
-    XCTAssertNotNil(events.first?.entry.completed)
+    XCTAssertEqual(events.first?.entry.phase, .review)
+    XCTAssertNil(events.first?.entry.completed)
   }
   func testReopenAndArchive() throws {
     var e = Entry(.task, "测试")
     e.phase = .done
     e = try store.save(e, by: "A")
+    XCTAssertThrowsError(try store.adjudicate(e.id, rev: e.revision, accept: true))
+    _ = try store.prove(e.id, rev: e.revision, actor: "A", kind: "test", ref: "unit", exit: 0)
+    e = try store.adjudicate(e.id, rev: e.revision + 1, accept: true)
+    XCTAssertEqual(e.progress, 100)
+    XCTAssertNotNil(e.completed)
+    XCTAssertEqual(try store.proofs(e.id).first?.state, "accepted")
     e.phase = .todo
     e.archived = true
     e = try store.save(e, by: "B")
     XCTAssertNil(e.completed)
     XCTAssertEqual(e.progress, 0)
     XCTAssertTrue(try store.snapshot().visible.isEmpty)
-    XCTAssertEqual(try store.events(for: e.id).last?.entry.phase, .done)
+    XCTAssertEqual(try store.events(for: e.id)[1].entry.phase, .done)
   }
   func testBadInputs() throws {
     var e = Entry(.task, "  ")

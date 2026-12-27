@@ -15,44 +15,27 @@ struct NavieLabApp: App {
   @NSApplicationDelegateAdaptor(Delegate.self) private var delegate
   @StateObject private var lab = LabModel()
   @AppStorage("menuBar") private var menu = true
+  @AppStorage("appearance") private var appearance = StudioAppearance.system
   var body: some Scene {
     WindowGroup("Navie Lab", id: "main") {
-      ContentView().environmentObject(lab).environment(\.locale, Locale(identifier: "zh_CN"))
-        .frame(minWidth: 880, minHeight: 600)
+      ContentView().environmentObject(lab).preferredColorScheme(appearance.scheme).environment(
+        \.locale, Locale(identifier: "zh_CN")
+      )
+      .frame(minWidth: 500, minHeight: 460)
     }
+    .windowStyle(.hiddenTitleBar)
     .defaultSize(width: 1120, height: 755)
     .commands {
       CommandGroup(replacing: .newItem) {}
-      SidebarCommands()
     }
     Settings {
-      SettingsView().environmentObject(lab).environment(\.locale, Locale(identifier: "zh_CN"))
+      SettingsView().environmentObject(lab).preferredColorScheme(appearance.scheme).environment(
+        \.locale, Locale(identifier: "zh_CN"))
     }
-    MenuBarExtra("Navie Lab", systemImage: "circle.hexagongrid", isInserted: $menu) {
-      MenuContent().environmentObject(lab)
-    }
-  }
-}
-
-struct MenuContent: View {
-  @EnvironmentObject var lab: LabModel
-  @Environment(\.openWindow) private var openWindow
-  var body: some View {
-    Text(
-      "进行中 \(lab.snapshot.tasks.filter{$0.phase == .active}.count)   ·   待确认 \(lab.snapshot.tasks.filter{$0.phase == .review}.count)"
-    )
-    Button("打开 Navie Lab") {
-      NSApp.activate(ignoringOtherApps: true)
-      if let win = NSApp.windows.first(where: {
-        $0.canBecomeMain && $0.identifier?.rawValue.hasPrefix("main") == true
-      }) {
-        win.makeKeyAndOrderFront(nil)
-      } else {
-        openWindow(id: "main")
-      }
-    }
-    SettingsLink { Text("设置…") }
-    Divider()
-    Button("退出 Navie Lab") { NSApp.terminate(nil) }.keyboardShortcut("q")
+    MenuBarExtra(isInserted: $menu) {
+      MenuContent().environmentObject(lab).preferredColorScheme(appearance.scheme)
+    } label: {
+      Image(nsImage: LabNode(lab).image).accessibilityLabel("Navie Lab")
+    }.menuBarExtraStyle(.window)
   }
 }

@@ -78,6 +78,7 @@ public struct Entry: Codable, Identifiable, Equatable {
   public var detail = ""
   public var due = ""
   public var projectID: String?
+  public var priority: TaskPriority?
   public var phase: Phase = .todo
   public var progress = 0
   public var archived = false
@@ -93,10 +94,7 @@ public struct Entry: Codable, Identifiable, Equatable {
     self.title = title
   }
   public func matches(_ s: String) -> Bool {
-    s.isEmpty
-      || [title, body, detail, actor, author, id].contains {
-        $0.localizedCaseInsensitiveContains(s)
-      }
+    s.isEmpty || hit(for: s) != nil
   }
 }
 
